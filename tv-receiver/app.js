@@ -1,5 +1,6 @@
-const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
-const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+const SUPABASE_URL = "https://nefkwzxddgeqscyspctk.supabase.co
+";
+const SUPABASE_ANON_KEY = "sb_publishable_YqZr2ogZVZ2HEnOluCZjxg_Jd90PVij";
 
 const RTC_CONFIG = {
   iceServers: [
