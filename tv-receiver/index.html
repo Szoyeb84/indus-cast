@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TV Screen Receiver</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div id="pairing-screen" class="screen">
+    <div class="card">
+      <p class="label">PAIRING CODE</p>
+      <div id="pairing-code" class="code">------</div>
+      <p id="status-text" class="status">Initializing...</p>
+      <button id="regen-btn" class="btn" type="button">New Code</button>
+    </div>
+  </div>
+
+  <div id="stream-screen" class="screen hidden">
+    <video id="remote-video" autoplay playsinline></video>
+    <div id="hud" class="hud">
+      <span id="live-badge">LIVE</span>
+      <button id="unmute-btn" class="btn small" type="button">Unmute</button>
+      <button id="disconnect-btn" class="btn small danger" type="button">Disconnect</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
