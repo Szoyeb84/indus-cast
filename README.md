@@ -1,2 +1,8 @@
-# indus-cast
-Free wireless screen mirroring for Android and Smart TVs
+screen-mirroring-project/
+├── PROJECT_STATE.md
+├── tv-receiver/
+│   ├── index.html
+│   ├── style.css
+│   └── app.js
+└── android-sender/
+    └── README.md
