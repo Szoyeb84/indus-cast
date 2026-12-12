@@ -15,6 +15,7 @@ const pairingCodeEl = document.getElementById("pairing-code");
 const statusTextEl = document.getElementById("status-text");
 const regenBtn = document.getElementById("regen-btn");
 const remoteVideo = document.getElementById("remote-video");
+const hudEl = document.getElementById("hud");
 const unmuteBtn = document.getElementById("unmute-btn");
 const fsBtn = document.getElementById("fs-btn");
 const disconnectBtn = document.getElementById("disconnect-btn");
@@ -22,20 +23,59 @@ const disconnectBtn = document.getElementById("disconnect-btn");
 let channel = null;
 let pc = null;
 let currentCode = null;
+let hudTimer = null;
 
 function generateCode() {
   return String(Math.floor(100000 + Math.random() * 900000));
 }
 
+function showHudTemporarily() {
+  if (!hudEl) return;
+  hudEl.classList.remove("hud-hidden");
+  clearTimeout(hudTimer);
+  hudTimer = setTimeout(() => {
+    if (!streamScreen.classList.contains("hidden")) {
+      hudEl.classList.add("hud-hidden");
+    }
+  }, 3500);
+}
+
+async function enterFullscreenSafely() {
+  const target = streamScreen || remoteVideo;
+  if (!target || document.fullscreenElement || document.webkitFullscreenElement) return;
+  try {
+    if (target.requestFullscreen) {
+      await target.requestFullscreen();
+    } else if (target.webkitRequestFullscreen) {
+      await target.webkitRequestFullscreen();
+    }
+  } catch (_) {}
+}
+
+async function exitFullscreenSafely() {
+  try {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      await document.exitFullscreen();
+    } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+      await document.webkitExitFullscreen();
+    }
+  } catch (_) {}
+}
+
 function showPairing(statusMsg) {
+  clearTimeout(hudTimer);
+  if (hudEl) hudEl.classList.remove("hud-hidden");
   streamScreen.classList.add("hidden");
   pairingScreen.classList.remove("hidden");
   statusTextEl.textContent = statusMsg;
+  exitFullscreenSafely();
 }
 
 function showStream() {
   pairingScreen.classList.add("hidden");
   streamScreen.classList.remove("hidden");
+  enterFullscreenSafely();
+  showHudTemporarily();
 }
 
 function createPeerConnection() {
@@ -47,15 +87,19 @@ function createPeerConnection() {
   pc = new RTCPeerConnection(RTC_CONFIG);
 
   pc.ontrack = (event) => {
-    const [stream] = event.streams;
+    const stream = event.streams && event.streams[0];
     if (stream && remoteVideo.srcObject !== stream) {
       remoteVideo.srcObject = stream;
       showStream();
-      remoteVideo.muted = false;
-      remoteVideo.play().catch(() => {
-        remoteVideo.muted = true;
-        remoteVideo.play().catch(() => {});
-      });
+      remoteVideo.onloadedmetadata = () => {
+        remoteVideo.muted = false;
+        remoteVideo.play().then(() => {
+          enterFullscreenSafely();
+        }).catch(() => {
+          remoteVideo.muted = true;
+          remoteVideo.play().catch(() => {});
+        });
+      };
     }
   };
 
@@ -139,26 +183,39 @@ async function startRoom() {
   });
 }
 
+["mousemove", "click", "keydown", "touchstart"].forEach((evtName) => {
+  streamScreen.addEventListener(evtName, (e) => {
+    showHudTemporarily();
+    if (e.target === remoteVideo || e.target === streamScreen) {
+      enterFullscreenSafely();
+    }
+  });
+});
+
 if (unmuteBtn) {
-  unmuteBtn.addEventListener("click", () => {
+  unmuteBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
     remoteVideo.muted = false;
     remoteVideo.play().catch(() => {});
+    showHudTemporarily();
   });
 }
 
 if (fsBtn) {
-  fsBtn.addEventListener("click", () => {
-    const target = streamScreen || remoteVideo;
-    if (!document.fullscreenElement && target.requestFullscreen) {
-      target.requestFullscreen().catch(() => {});
-    } else if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {});
+  fsBtn.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      await enterFullscreenSafely();
+    } else {
+      await exitFullscreenSafely();
     }
+    showHudTemporarily();
   });
 }
 
 if (disconnectBtn) {
-  disconnectBtn.addEventListener("click", async () => {
+  disconnectBtn.addEventListener("click", async (e) => {
+    e.stopPropagation();
     if (channel) {
       await channel.send({
         type: "broadcast",
