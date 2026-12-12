@@ -1,5 +1,4 @@
-const SUPABASE_URL = "https://nefkwzxddgeqscyspctk.supabase.co
-";
+const SUPABASE_URL = "https://nefkwzxddgeqscyspctk.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_YqZr2ogZVZ2HEnOluCZjxg_Jd90PVij";
 
 const RTC_CONFIG = {
