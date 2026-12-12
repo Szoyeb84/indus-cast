@@ -4,7 +4,6 @@ const SUPABASE_ANON_KEY = "sb_publishable_YqZr2ogZVZ2HEnOluCZjxg_Jd90PVij";
 const RTC_CONFIG = {
   iceServers: [
     { urls: "stun:stun.l.google.com:19302" }
-    // Baad mein yahan TURN server add karna jab alag networks par test karein
   ]
 };
 
@@ -17,6 +16,7 @@ const statusTextEl = document.getElementById("status-text");
 const regenBtn = document.getElementById("regen-btn");
 const remoteVideo = document.getElementById("remote-video");
 const unmuteBtn = document.getElementById("unmute-btn");
+const fsBtn = document.getElementById("fs-btn");
 const disconnectBtn = document.getElementById("disconnect-btn");
 
 let channel = null;
@@ -51,8 +51,8 @@ function createPeerConnection() {
     if (stream && remoteVideo.srcObject !== stream) {
       remoteVideo.srcObject = stream;
       showStream();
+      remoteVideo.muted = false;
       remoteVideo.play().catch(() => {
-        // Smart TV browser may block unmuted autoplay until remote/click
         remoteVideo.muted = true;
         remoteVideo.play().catch(() => {});
       });
@@ -139,27 +139,44 @@ async function startRoom() {
   });
 }
 
-unmuteBtn.addEventListener("click", () => {
-  remoteVideo.muted = false;
-  remoteVideo.play().catch(() => {});
-});
+if (unmuteBtn) {
+  unmuteBtn.addEventListener("click", () => {
+    remoteVideo.muted = false;
+    remoteVideo.play().catch(() => {});
+  });
+}
 
-disconnectBtn.addEventListener("click", async () => {
-  if (channel) {
-    await channel.send({
-      type: "broadcast",
-      event: "signal",
-      payload: { from: "tv", type: "bye" }
-    });
-  }
-  if (pc) {
-    pc.close();
-    pc = null;
-  }
-  remoteVideo.srcObject = null;
-  showPairing("Disconnected.");
-});
+if (fsBtn) {
+  fsBtn.addEventListener("click", () => {
+    const target = streamScreen || remoteVideo;
+    if (!document.fullscreenElement && target.requestFullscreen) {
+      target.requestFullscreen().catch(() => {});
+    } else if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  });
+}
 
-regenBtn.addEventListener("click", startRoom);
+if (disconnectBtn) {
+  disconnectBtn.addEventListener("click", async () => {
+    if (channel) {
+      await channel.send({
+        type: "broadcast",
+        event: "signal",
+        payload: { from: "tv", type: "bye" }
+      });
+    }
+    if (pc) {
+      pc.close();
+      pc = null;
+    }
+    remoteVideo.srcObject = null;
+    showPairing("Disconnected.");
+  });
+}
+
+if (regenBtn) {
+  regenBtn.addEventListener("click", startRoom);
+}
 
 startRoom();
