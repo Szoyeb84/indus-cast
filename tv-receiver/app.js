@@ -24,6 +24,8 @@ let channel = null;
 let pc = null;
 let currentCode = null;
 let hudTimer = null;
+let statsTimer = null;
+let inboundStream = null;
 
 function generateCode() {
   return String(Math.floor(100000 + Math.random() * 900000));
@@ -62,7 +64,47 @@ async function exitFullscreenSafely() {
   } catch (_) {}
 }
 
+function stopStatsMonitor() {
+  if (statsTimer) {
+    clearInterval(statsTimer);
+    statsTimer = null;
+  }
+}
+
+function startStatsMonitor(peer) {
+  stopStatsMonitor();
+  statsTimer = setInterval(async () => {
+    if (!peer || peer.connectionState === "closed") {
+      stopStatsMonitor();
+      return;
+    }
+    try {
+      const stats = await peer.getStats();
+      let framesDecoded = 0;
+      let bytesReceived = 0;
+      stats.forEach((report) => {
+        if (report.type === "inbound-rtp" && report.kind === "video") {
+          framesDecoded = report.framesDecoded || 0;
+          bytesReceived = report.bytesReceived || 0;
+        }
+      });
+      if (unmuteBtn && unmuteBtn.parentElement) {
+        let infoEl = document.getElementById("rtc-stats-info");
+        if (!infoEl) {
+          infoEl = document.createElement("span");
+          infoEl.id = "rtc-stats-info";
+          infoEl.style.fontSize = "12px";
+          infoEl.style.color = "#cbd3e6";
+          hudEl.appendChild(infoEl);
+        }
+        infoEl.textContent = `Frames: ${framesDecoded} | ${(bytesReceived / 1024).toFixed(0)} KB`;
+      }
+    } catch (_) {}
+  }, 1500);
+}
+
 function showPairing(statusMsg) {
+  stopStatsMonitor();
   clearTimeout(hudTimer);
   if (hudEl) hudEl.classList.remove("hud-hidden");
   streamScreen.classList.add("hidden");
@@ -78,29 +120,44 @@ function showStream() {
   showHudTemporarily();
 }
 
+function startVideoPlayback() {
+  remoteVideo.playsInline = true;
+  remoteVideo.muted = true;
+  remoteVideo.play().then(() => {
+    setTimeout(() => {
+      remoteVideo.muted = false;
+      remoteVideo.play().catch(() => {
+        remoteVideo.muted = true;
+      });
+    }, 300);
+  }).catch(() => {});
+}
+
 function createPeerConnection() {
   if (pc) {
     pc.close();
     pc = null;
   }
+  stopStatsMonitor();
+  inboundStream = new MediaStream();
+  remoteVideo.srcObject = inboundStream;
 
   pc = new RTCPeerConnection(RTC_CONFIG);
 
   pc.ontrack = (event) => {
-    const stream = event.streams && event.streams[0];
-    if (stream && remoteVideo.srcObject !== stream) {
-      remoteVideo.srcObject = stream;
-      showStream();
-      remoteVideo.onloadedmetadata = () => {
-        remoteVideo.muted = false;
-        remoteVideo.play().then(() => {
-          enterFullscreenSafely();
-        }).catch(() => {
-          remoteVideo.muted = true;
-          remoteVideo.play().catch(() => {});
-        });
-      };
+    if (event.track && inboundStream) {
+      const alreadyAdded = inboundStream.getTracks().some((t) => t.id === event.track.id);
+      if (!alreadyAdded) {
+        inboundStream.addTrack(event.track);
+      }
     }
+    showStream();
+    startVideoPlayback();
+    startStatsMonitor(pc);
+  };
+
+  remoteVideo.onloadedmetadata = () => {
+    startVideoPlayback();
   };
 
   pc.onicecandidate = async (event) => {
@@ -118,7 +175,8 @@ function createPeerConnection() {
   };
 
   pc.onconnectionstatechange = () => {
-    if (pc && (pc.connectionState === "disconnected" || pc.connectionState === "failed" || pc.connectionState === "closed")) {
+    if (!pc) return;
+    if (pc.connectionState === "disconnected" || pc.connectionState === "failed" || pc.connectionState === "closed") {
       showPairing("Stream ended. Waiting for phone...");
     }
   };
@@ -188,6 +246,7 @@ async function startRoom() {
     showHudTemporarily();
     if (e.target === remoteVideo || e.target === streamScreen) {
       enterFullscreenSafely();
+      remoteVideo.play().catch(() => {});
     }
   });
 });
