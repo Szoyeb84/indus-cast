@@ -21,6 +21,11 @@ body {
   justify-content: center;
 }
 
+#stream-screen {
+  background: #000;
+  padding: 0;
+}
+
 .hidden {
   display: none !important;
 }
@@ -96,6 +101,7 @@ body {
   background: rgba(10, 13, 20, 0.72);
   padding: 10px 14px;
   border-radius: 12px;
+  z-index: 20;
 }
 
 #live-badge {
